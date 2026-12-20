@@ -1,0 +1,17 @@
+{
+  "_about": "Shared by app/src/engine/rules.test.ts and programs/fourmat/src/rules.rs. Directions: 0 up, 1 right, 2 down, 3 left. Slots: 0=$5, 1=$3, 2=$2, 3=$1. layouts[player][direction] = slot. turns = [point, look]. winner -1 = none.",
+  "cases": [
+    { "name": "miss swaps roles", "first": 0, "layouts": [[0,1,2,3],[0,1,2,3]], "turns": [[0,1]], "pointer": 1, "closed": [0,0], "over": false, "winner": -1, "won": [0,0] },
+    { "name": "hit keeps the pointer and closes the looker's direction", "first": 0, "layouts": [[0,1,2,3],[3,2,1,0]], "turns": [[3,3]], "pointer": 0, "closed": [0,8], "over": false, "winner": -1, "won": [5,0] },
+    { "name": "two hits win 2-0", "first": 0, "layouts": [[0,1,2,3],[0,1,2,3]], "turns": [[0,0],[1,1]], "pointer": 0, "closed": [0,3], "over": true, "winner": 0, "won": [8,0] },
+    { "name": "2-1 win", "first": 1, "layouts": [[0,1,2,3],[3,2,1,0]], "turns": [[0,0],[1,2],[0,0],[2,2]], "pointer": 0, "closed": [1,5], "over": true, "winner": 0, "won": [4,5] },
+    { "name": "ten misses draw", "first": 0, "layouts": [[0,1,2,3],[0,1,2,3]], "turns": [[0,1],[0,1],[0,1],[0,1],[0,1],[0,1],[0,1],[0,1],[0,1],[0,1]], "pointer": 0, "closed": [0,0], "over": true, "winner": -1, "won": [0,0] },
+    { "name": "ten turns, higher value wins", "first": 0, "layouts": [[0,1,2,3],[0,1,2,3]], "turns": [[3,3],[0,1],[0,0],[1,2],[1,2],[1,2],[1,2],[1,2],[1,2],[1,2]], "pointer": 0, "closed": [1,8], "over": true, "winner": 1, "won": [1,5] },
+    { "name": "ten turns, equal value draws", "first": 0, "layouts": [[0,1,2,3],[0,1,2,3]], "turns": [[0,0],[1,2],[0,0],[1,2],[1,2],[1,2],[1,2],[1,2],[1,2],[1,2]], "pointer": 0, "closed": [1,1], "over": true, "winner": -1, "won": [5,5] }
+  ],
+  "forfeits": [
+    { "name": "nothing taken yet", "taken": [[],[]], "quitter": 1, "keeps": [0,1] },
+    { "name": "cheapest already taken", "taken": [[3],[]], "quitter": 1, "keeps": [0,3] },
+    { "name": "quitter was ahead", "taken": [[0],[0]], "quitter": 0, "keeps": [0,1] }
+  ]
+}

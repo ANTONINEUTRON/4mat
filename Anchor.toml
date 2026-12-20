@@ -1,0 +1,13 @@
+[toolchain]
+anchor_version = "1.0.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+fourmat = "D6fPEtLxiovTSJMFpxvg6gai19zX3Xtq6R7MBc3vdMr3"
+
+[provider]
+cluster = "devnet"
+wallet = "~/4mat-keys/deployer.json"
