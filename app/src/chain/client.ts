@@ -165,11 +165,11 @@ export const faucet = (payer: PublicKey, wallet: PublicKey, config: ConfigAccoun
  * `join` is the seat: false creates the match, true joins it.
  */
 export async function stakeInstructions(o: {
-  wallet: PublicKey; session: PublicKey; id: BN; join: boolean; mints: number[]; config: ConfigAccount; balances: bigint[]; now: number;
+  wallet: PublicKey; session: PublicKey; id: BN; join: boolean; mints: number[]; values: number[]; config: ConfigAccount; balances: bigint[]; now: number;
 }): Promise<TransactionInstruction[]> {
   const game = matchPda(o.id);
   const need = [0n, 0n, 0n, 0n];
-  o.mints.forEach((m, slot) => (need[m] += BigInt([5, 3, 2, 1][slot]) * BigInt(o.config.perDollar[m].toString())));
+  o.mints.forEach((m, slot) => (need[m] += BigInt(o.values[slot]) * BigInt(o.config.perDollar[m].toString())));
   const used = [0, 1, 2, 3].filter((m) => need[m] > 0n);
   const rest = used.flatMap((m) => [ataOf(o.wallet, o.config.mints[m]), ataOf(vaultPda, o.config.mints[m])])
     .map((pubkey) => ({ pubkey, isSigner: false, isWritable: true }));
@@ -180,7 +180,7 @@ export async function stakeInstructions(o: {
     computeLimit(400_000),
     createSession(o.wallet, o.session, o.now),
     ...(await Promise.all(used.filter((m) => o.balances[m] < need[m]).map((m) => faucet(o.wallet, o.wallet, o.config, m)))),
-    await (o.join ? ix.joinMatch(o.mints) : ix.createMatch(o.id, o.mints)).accountsPartial(accounts).remainingAccounts(rest).instruction(),
+    await (o.join ? ix.joinMatch(o.mints, o.values) : ix.createMatch(o.id, o.mints, o.values)).accountsPartial(accounts).remainingAccounts(rest).instruction(),
   ];
 }
 

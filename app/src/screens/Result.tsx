@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { value, winnings } from "../engine/rules";
+import { other, value, winnings } from "../engine/rules";
 import type { MatchEngine } from "../engine/types";
 import { useScene } from "../scene/store";
 import { Coin } from "../ui/bits";
@@ -9,6 +9,8 @@ export function Result({ engine, onAgain, onHome }: { engine: MatchEngine; onAga
   const v = useSyncExternalStore((f) => engine.subscribe(f), () => engine.view());
   const { board, me, opponent, chain } = v, { winner, reason } = board.outcome!;
   const won = winner === me, slots = winnings(board), paid = chain?.step === "paid";
+  // The slots that change hands belong to the loser, valued by their stake.
+  const lost = board.values[winner === null ? other(me) : other(winner)];
   useEffect(() => {
     useScene.getState().set({ shot: "calm", hand: null, head: null });
     if (winner !== null) won ? sfx.won() : sfx.lost();
@@ -27,7 +29,7 @@ export function Result({ engine, onAgain, onHome }: { engine: MatchEngine; onAga
       <div className="panel">
         <h2>{title}</h2>
         <p>{story}</p>
-        {slots.length > 0 && <div className="haul">{slots.map((s) => <Coin key={s} slot={s} />)}<b>{won ? "+" : "−"}${value(slots)}</b></div>}
+        {slots.length > 0 && <div className="haul">{slots.map((s) => <Coin key={s} slot={s} value={lost[s]} />)}<b>{won ? "+" : "−"}${value(slots, lost)}</b></div>}
         {chain ? (
           <p aria-live="polite">
             {paid ? <>{winner === null ? "Your tokens are back in your wallet." : "Paid out on Solana devnet."} {chain.receipt && <a href={chain.receipt} target="_blank" rel="noreferrer">See it on Solana</a>}</>

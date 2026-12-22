@@ -62,7 +62,9 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .coin-1 { --c: var(--jade); }
 .coin-2 { --c: var(--sky); }
 .coin-3 { --c: #e9dcc2; }
+.coin.wide { font-size: 19px; }
 .coin.small { width: 34px; height: 34px; font-size: 13px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.3), 0 2px 8px rgb(0 0 0 / 0.4); }
+.coin.small.wide { font-size: 11px; }
 
 .hide { align-items: center; justify-content: space-between; text-align: center; }
 .hide header { max-width: 420px; padding-top: 2vh; text-shadow: 0 2px 14px var(--ink); }
@@ -126,7 +128,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 .stakes { display: grid; gap: 8px; }
 .stakes label { display: flex; align-items: center; gap: 12px; }
-.stakes select { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: inherit; font: inherit; font-weight: 700; touch-action: auto; }
+.stakes select { flex: 1; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: inherit; font: inherit; font-weight: 700; touch-action: auto; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wallet { display: flex; align-items: center; gap: 12px; }
 .wallet img { width: 28px; height: 28px; border-radius: 7px; }
@@ -136,3 +138,10 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .panel a { color: var(--gold); font-weight: 700; text-underline-offset: 4px; }
 .notice { position: fixed; z-index: 4; left: 50%; translate: -50% 0; top: calc(var(--top) + 84px); width: max-content; max-width: min(88vw, 420px); padding: 10px 14px; border-radius: 10px; background: #5c1c12; text-align: center; }
 .urgent { color: var(--gold); font-weight: 700; }
+.stake { display: flex; align-items: center; gap: 10px; }
+.stake label { flex: 1; display: flex; }
+.amount { display: flex; align-items: center; gap: 6px; }
+.amount button { width: 36px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); font-size: 22px; font-weight: 700; }
+.amount button:disabled { opacity: 0.35; }
+.total { font-weight: 700; color: var(--paper); }
+.total.off { color: var(--gold); }

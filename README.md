@@ -5,7 +5,7 @@ A one-on-one bluffing game on Solana, inspired by Acchi Muite Hoi. Hide four tok
 ## Status
 
 - **Single player:** playable, with head tracking or swiping. Not yet tried on a real phone.
-- **PvP on Solana devnet:** playable in the browser with test tokens. One wallet approval per match.
+- **PvP on Solana devnet:** playable in the browser with test tokens. One wallet approval per match. Each player chooses what to risk in each direction ($1 or more each, up to $40 in all). The rival stakes the same total, split their own way. Solo practice uses $5, $3, $2 and $1.
 - **Live video:** the Pointer sees the Looker through LiveKit. The Looker's phone freezes its picture when the countdown starts and sends the recorded turn only after the reveal. Without video, a 3D head stands in.
 - Live at https://4mat-game.web.app
 - The program has not been audited. Devnet only.

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { SLOT_VALUE, type Dir, type Slot } from "../engine/rules";
+import type { Dir, Slot } from "../engine/rules";
 
 export const DIR_NAME = ["Up", "Right", "Down", "Left"] as const;
 
-export const Coin = ({ slot, size }: { slot: Slot; size?: "small" }) => (
-  <span className={`coin coin-${slot} ${size ?? ""}`} aria-label={`$${SLOT_VALUE[slot]} token`}>${SLOT_VALUE[slot]}</span>
+/** A staked slot, worth `value` dollars. The colour follows the slot, so the biggest stake is always gold. */
+export const Coin = ({ slot, value, size }: { slot: Slot; value: number; size?: "small" }) => (
+  <span className={`coin coin-${slot} ${size ?? ""} ${value >= 10 ? "wide" : ""}`} aria-label={`$${value} token`}>${value}</span>
 );
 
 export const Arrow = ({ dir }: { dir: Dir }) => (

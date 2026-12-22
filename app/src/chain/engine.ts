@@ -1,5 +1,5 @@
 import type { Transaction } from "@solana/web3.js";
-import { newBoard, openDirs, other, type Board, type Dir, type EndReason, type Layout, type Player as Who, type Slot } from "../engine/rules";
+import { newBoard, openDirs, other, type Board, type Dir, type EndReason, type Layout, type Player as Who, type Slot, type Values } from "../engine/rules";
 import type { ChainStatus, MatchEngine, MatchView, Reveal } from "../engine/types";
 import { base, explorer, readConfig, readMatch, readSecret, stageOf, TxError, type ConfigAccount, type MatchAccount, type Player } from "./client";
 
@@ -18,7 +18,7 @@ export function boardOf(m: MatchAccount): Board {
   }
   return {
     turn: m.turn, pointer: (m.pointer === NONE ? 0 : m.pointer) as Who, closed: [m.closed[0], m.closed[1]],
-    taken: [slots(m.taken[0]), slots(m.taken[1])], outcome,
+    taken: [slots(m.taken[0]), slots(m.taken[1])], values: [[...m.values[0]] as Values, [...m.values[1]] as Values], outcome,
   };
 }
 

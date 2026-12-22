@@ -136,9 +136,9 @@ export function Match({ engine, tracker, calibration, live, onQuit }: Props) {
     {face && <CameraView video={live!.screen} />}
     <main className={`screen match ${flash}`}>
       <div className="hud">
-        <Score name="You" taken={board.taken[v.me]} active={started && pointing} />
+        <Score name="You" taken={board.taken[v.me]} values={board.values[other(v.me)]} active={started && pointing} />
         <div className="turn">Turn {Math.min(board.turn + 1, MAX_TURNS)}<small>of {MAX_TURNS}</small></div>
-        <Score name={v.opponent} taken={board.taken[other(v.me)]} active={started && !pointing} />
+        <Score name={v.opponent} taken={board.taken[other(v.me)]} values={board.values[v.me]} active={started && !pointing} />
       </div>
       {([0, 1, 2, 3] as Dir[]).map((d) => {
         const open = isOpen(board.closed[looker], d);
@@ -146,7 +146,7 @@ export function Match({ engine, tracker, calibration, live, onQuit }: Props) {
         const won = r?.hit && landed && r.look === d ? r.slot : null;
         return (
           <div key={d} className={`mark mark-${d} ${open ? "" : "shut"} ${r?.look === d ? "looked" : ""} ${r?.point === d ? "pointed" : ""} ${won !== null ? "taken" : ""}`}>
-            {!open ? <span className="closed">closed</span> : won !== null ? <Coin slot={won} /> : mine !== null ? <Coin slot={mine} size="small" /> : <Arrow dir={d} />}
+            {!open ? <span className="closed">closed</span> : won !== null ? <Coin slot={won} value={board.values[looker][won]} /> : mine !== null ? <Coin slot={mine} value={board.values[looker][mine]} size="small" /> : <Arrow dir={d} />}
           </div>
         );
       })}
@@ -167,9 +167,9 @@ export function Match({ engine, tracker, calibration, live, onQuit }: Props) {
   </>);
 }
 
-const Score = ({ name, taken, active }: { name: string; taken: Slot[]; active: boolean }) => (
+const Score = ({ name, taken, values, active }: { name: string; taken: Slot[]; values: readonly number[]; active: boolean }) => (
   <div className={`score ${active ? "active" : ""}`}>
     <b>{name}</b>
-    <span>{Array.from({ length: HITS_TO_WIN }, (_, i) => taken[i] !== undefined ? <Coin key={i} slot={taken[i]} size="small" /> : <i key={i} />)}</span>
+    <span>{Array.from({ length: HITS_TO_WIN }, (_, i) => taken[i] !== undefined ? <Coin key={i} slot={taken[i]} value={values[taken[i]]} size="small" /> : <i key={i} />)}</span>
   </div>
 );

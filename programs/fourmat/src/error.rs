@@ -30,4 +30,6 @@ pub enum GameError {
     NotPrivate,
     #[msg("Already paid.")]
     AlreadyPaid,
+    #[msg("Each direction needs at least $1, the stake can be at most $40, and both players stake the same total.")]
+    BadStake,
 }

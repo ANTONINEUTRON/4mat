@@ -24,7 +24,7 @@ pub mod rules;
 pub mod state;
 
 use error::GameError;
-use rules::{NONE, SLOT_VALUE};
+use rules::NONE;
 use state::*;
 
 declare_id!("D6fPEtLxiovTSJMFpxvg6gai19zX3Xtq6R7MBc3vdMr3");
@@ -81,11 +81,12 @@ pub mod fourmat {
         )
     }
 
-    /// `mints[slot]` picks the token for the $5, $3, $2 and $1 slots.
+    /// `mints[slot]` picks each slot's token and `values[slot]` its worth in dollars (the player's choice, see rules).
     /// Remaining accounts: [player's account, vault's account] per distinct mint, lowest index first.
-    pub fn create_match<'info>(ctx: Context<'info, CreateMatch<'info>>, id: u64, mints: [u8; 4]) -> Result<()> {
+    pub fn create_match<'info>(ctx: Context<'info, CreateMatch<'info>>, id: u64, mints: [u8; 4], values: [u8; 4]) -> Result<()> {
+        require!(rules::is_stake(&values), GameError::BadStake);
         let session = session_for(&ctx.accounts.session_token, &ctx.accounts.player.key())?;
-        stake(&ctx.accounts.config, &ctx.accounts.player, &ctx.accounts.token_program, &mints, ctx.remaining_accounts)?;
+        stake(&ctx.accounts.config, &ctx.accounts.player, &ctx.accounts.token_program, &mints, &values, ctx.remaining_accounts)?;
         let key = ctx.accounts.game.key();
         let player = ctx.accounts.player.key();
         ctx.accounts.game.set_inner(Match {
@@ -105,20 +106,24 @@ pub mod fourmat {
             winner: NONE,
             winnings: 0,
             paid: 0,
+            values: [values, [0; 4]],
         });
         ctx.accounts.secret.set_inner(Secret::new(key, player, session, 0));
         fund_permission(&ctx.accounts.player, &ctx.accounts.secret.to_account_info(), &ctx.accounts.system_program)
     }
 
-    pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, mints: [u8; 4]) -> Result<()> {
+    /// The same total as the first player, split however this player likes.
+    pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, mints: [u8; 4], values: [u8; 4]) -> Result<()> {
         let player = ctx.accounts.player.key();
         require!(ctx.accounts.game.stage == Stage::Open, GameError::WrongStage);
+        require!(rules::is_stake(&values) && rules::total(&values) == rules::total(&ctx.accounts.game.values[0]), GameError::BadStake);
         require!(ctx.accounts.game.players[0] != player, GameError::SamePlayer);
         let session = session_for(&ctx.accounts.session_token, &player)?;
         require!(ctx.accounts.game.sessions[0] != session, GameError::BadSession);
-        stake(&ctx.accounts.config, &ctx.accounts.player, &ctx.accounts.token_program, &mints, ctx.remaining_accounts)?;
+        stake(&ctx.accounts.config, &ctx.accounts.player, &ctx.accounts.token_program, &mints, &values, ctx.remaining_accounts)?;
         let key = ctx.accounts.game.key();
         let g = &mut ctx.accounts.game;
+        g.values[1] = values;
         g.players[1] = player;
         g.sessions[1] = session;
         g.mints[1] = mints;
@@ -351,7 +356,7 @@ pub mod fourmat {
                 },
                 &[&[VAULT_SEED, &[c.vault_bump]]],
             ),
-            amount(c, m, slot as usize)?,
+            amount(c, m, g.values[owner as usize][slot as usize])?,
         )
     }
 }
@@ -366,8 +371,8 @@ fn private_rollup() -> DelegateConfig {
     DelegateConfig { validator: Some(PRIVATE_VALIDATOR), ..Default::default() }
 }
 
-fn amount(c: &Config, mint: usize, slot: usize) -> Result<u64> {
-    c.per_dollar[mint].checked_mul(SLOT_VALUE[slot]).ok_or(GameError::BadToken.into())
+fn amount(c: &Config, mint: usize, dollars: u8) -> Result<u64> {
+    c.per_dollar[mint].checked_mul(dollars as u64).ok_or(GameError::BadToken.into())
 }
 
 /// Change an account that is about to be delegated, and so is passed unchecked.
@@ -393,12 +398,12 @@ fn fund_permission<'info>(from: &Signer<'info>, to: &AccountInfo<'info>, system:
     )
 }
 
-fn stake<'info>(c: &Account<'info, Config>, player: &Signer<'info>, token_program: &Program<'info, Token>, mints: &[u8; 4], rest: &[AccountInfo<'info>]) -> Result<()> {
+fn stake<'info>(c: &Account<'info, Config>, player: &Signer<'info>, token_program: &Program<'info, Token>, mints: &[u8; 4], values: &[u8; 4], rest: &[AccountInfo<'info>]) -> Result<()> {
     let mut totals = [0u64; 4];
     for (slot, m) in mints.iter().enumerate() {
         let m = *m as usize;
         require!(m < 4, GameError::BadToken);
-        totals[m] = totals[m].checked_add(amount(c, m, slot)?).ok_or(GameError::BadToken)?;
+        totals[m] = totals[m].checked_add(amount(c, m, values[slot])?).ok_or(GameError::BadToken)?;
     }
     let vault = Pubkey::create_program_address(&[VAULT_SEED, &[c.vault_bump]], &ID).map_err(|_| GameError::BadTokenAccounts)?;
     let mut pairs = rest.chunks_exact(2);

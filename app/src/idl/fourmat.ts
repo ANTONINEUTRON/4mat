@@ -172,7 +172,7 @@ export type Fourmat = {
     {
       "name": "createMatch",
       "docs": [
-        "`mints[slot]` picks the token for the $5, $3, $2 and $1 slots.",
+        "`mints[slot]` picks each slot's token and `values[slot]` its worth in dollars (the player's choice, see rules).",
         "Remaining accounts: [player's account, vault's account] per distinct mint, lowest index first."
       ],
       "discriminator": [
@@ -254,6 +254,15 @@ export type Fourmat = {
         },
         {
           "name": "mints",
+          "type": {
+            "array": [
+              "u8",
+              4
+            ]
+          }
+        },
+        {
+          "name": "values",
           "type": {
             "array": [
               "u8",
@@ -1058,6 +1067,9 @@ export type Fourmat = {
     },
     {
       "name": "joinMatch",
+      "docs": [
+        "The same total as the first player, split however this player likes."
+      ],
       "discriminator": [
         244,
         8,
@@ -1134,6 +1146,15 @@ export type Fourmat = {
       "args": [
         {
           "name": "mints",
+          "type": {
+            "array": [
+              "u8",
+              4
+            ]
+          }
+        },
+        {
+          "name": "values",
           "type": {
             "array": [
               "u8",
@@ -1687,6 +1708,11 @@ export type Fourmat = {
       "code": 6013,
       "name": "alreadyPaid",
       "msg": "Already paid."
+    },
+    {
+      "code": 6014,
+      "name": "badStake",
+      "msg": "Each direction needs at least $1, the stake can be at most $40, and both players stake the same total."
     }
   ],
   "types": [
@@ -1841,6 +1867,23 @@ export type Fourmat = {
               "One bit per staked slot: player * 4 + slot."
             ],
             "type": "u8"
+          },
+          {
+            "name": "values",
+            "docs": [
+              "values[player][slot] = dollars staked in that slot. Kept last so earlier fields keep their offsets."
+            ],
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    4
+                  ]
+                },
+                2
+              ]
+            }
           }
         ]
       }

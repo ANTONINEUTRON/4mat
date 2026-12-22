@@ -9,7 +9,7 @@ import { ChainEngine } from "../chain/engine";
 import { loadMatch, newId, playerOf, saveMatch, type SavedMatch } from "../chain/saved";
 import { TOKENS } from "../chain/tokens";
 import { approve, connect, listWallets, type Connected } from "../chain/wallet";
-import { SLOT_VALUE, type Slot } from "../engine/rules";
+import { CLASSIC, isStake, MAX_TOTAL, MIN_SLOT, total, type Slot } from "../engine/rules";
 import { useScene } from "../scene/store";
 import { Coin } from "../ui/bits";
 import { sfx } from "../ui/sound";
@@ -31,6 +31,7 @@ const why = (e: unknown): string => {
   if (e instanceof TxError) {
     if (e.code === "SamePlayer") return "This is your own match. Send the link to someone else, or open it with another wallet.";
     if (e.code === "WrongStage") return "Someone has already joined this match.";
+    if (e.code === "BadStake") return "Put at least $1 in each direction, and stake the same total as your rival.";
     if (e.code === "Timed out") return "The network didn’t confirm it in time. Wait a moment, then try again.";
     if (/Insufficient|"Custom":1\b|AccountNotFound/.test(e.code)) return "This wallet needs about 0.05 devnet SOL for deposits and fees. Get some free at faucet.solana.com.";
     return `Solana refused the stake (${e.code}). Nothing was taken.`;
@@ -43,13 +44,28 @@ function Stake({ invite, onBack, onStaked }: { invite: string | null; onBack: ()
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [who, setWho] = useState(connected);
   const [mints, setMints] = useState([0, 1, 2, 3]);
+  const [values, setValues] = useState<number[]>(CLASSIC);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [theirs, setTheirs] = useState<MatchAccount | "gone" | null>(null);
   useEffect(() => listWallets(setWallets), []);
   useEffect(() => {
-    if (invite) readMatch(base, matchPda(new BN(invite, 16))).then((m) => setTheirs(m && stageOf(m.match) === "open" ? m.match : "gone"), () => {});
+    if (!invite) return;
+    let stop = false;
+    const read = (tries: number): unknown => readMatch(base, matchPda(new BN(invite, 16))).then((m) => {
+      if (stop) return;
+      const open = m && stageOf(m.match) === "open" ? m.match : null;
+      setTheirs(open ?? "gone");
+      if (open) setValues(evenSplit(total(open.values[0])));
+    }, () => tries > 1 ? setTimeout(() => read(tries - 1), 2000) : setProblem("Couldn’t read their stake. Check your connection, then reload this page."));
+    read(5);
+    return () => { stop = true; };
   }, [invite]);
+  // The rival's total is fixed; the first player picks theirs, up to the limit.
+  const target = theirs && theirs !== "gone" ? total(theirs.values[0]) : invite ? null : MAX_TOTAL;
+  const sum = total(values);
+  const ready = isStake(values) && (invite ? target !== null && sum === target : sum <= MAX_TOTAL);
+  const nudge = (slot: number, by: number) => setValues(values.map((v, i) => (i === slot ? v + by : v)));
 
   const pick = async (w: Wallet) => {
     setProblem("");
@@ -66,7 +82,9 @@ function Stake({ invite, onBack, onStaked }: { invite: string | null; onBack: ()
       const [balances, sol, slot] = await Promise.all([tokenBalances(who.address, config), base.getBalance(who.address), base.getSlot()]);
       if (sol < SESSION_TOP_UP * 1.5) throw new TxError("Insufficient");
       const now = (await base.getBlockTime(slot).catch(() => null)) ?? Math.floor(Date.now() / 1000);
-      const ixs = await stakeInstructions({ wallet: who.address, session: session.publicKey, id, join: !!invite, mints, config, balances, now });
+      // Biggest stake first, so the gold coin is always the most valuable.
+      const order = [0, 1, 2, 3].sort((a, b) => values[b] - values[a] || a - b);
+      const ixs = await stakeInstructions({ wallet: who.address, session: session.publicKey, id, join: !!invite, mints: order.map((i) => mints[i]), values: order.map((i) => values[i]), config, balances, now });
       setBusy("Approve in your wallet…");
       saveMatch(saved); // before sending, so a stake can't be lost if the tab closes
       await approve(who, ixs, session);
@@ -94,24 +112,35 @@ function Stake({ invite, onBack, onStaked }: { invite: string | null; onBack: ()
     <main className="screen setup">
       <div className="panel">
         <h2>{invite ? "You’re challenged" : "Set your stake"}</h2>
-        <p>{invite ? "Match their $11 to play. The winner keeps the tokens they take." : "You each stake $11 in four tokens. The winner keeps the tokens they take."}</p>
+        <p>{invite
+          ? target === null ? "Reading their stake…" : `They staked $${target}. Stake the same total, split across the four directions however you like.`
+          : `Choose what to risk in each direction: $${MIN_SLOT} or more each, up to $${MAX_TOTAL} in all. Your rival stakes the same total, split their own way.`}</p>
         <div className="stakes">
           {([0, 1, 2, 3] as Slot[]).map((s) => (
-            <label key={s}>
-              <Coin slot={s} size="small" />
-              <span className="sr">Token for the ${SLOT_VALUE[s]} slot</span>
-              <select value={mints[s]} disabled={!!busy} onChange={(e) => setMints(mints.map((m, i) => (i === s ? Number(e.target.value) : m)))}>
-                {TOKENS.map((t, i) => <option key={t.symbol} value={i}>{((SLOT_VALUE[s] * t.perDollar) / 10 ** t.decimals).toLocaleString("en")} {t.symbol}</option>)}
-              </select>
-            </label>
+            <div key={s} className="stake">
+              <div className="amount">
+                <button type="button" aria-label={`Less in slot ${s + 1}`} disabled={!!busy || values[s] <= MIN_SLOT} onClick={() => nudge(s, -1)}>−</button>
+                <Coin slot={s} value={values[s]} size="small" />
+                <button type="button" aria-label={`More in slot ${s + 1}`} disabled={!!busy || sum >= (target ?? MAX_TOTAL)} onClick={() => nudge(s, 1)}>+</button>
+              </div>
+              <label>
+                <span className="sr">Token for the ${values[s]} slot</span>
+                <select value={mints[s]} disabled={!!busy} onChange={(e) => setMints(mints.map((m, i) => (i === s ? Number(e.target.value) : m)))}>
+                  {TOKENS.map((t, i) => <option key={t.symbol} value={i}>{((values[s] * t.perDollar) / 10 ** t.decimals).toLocaleString("en")} {t.symbol}</option>)}
+                </select>
+              </label>
+            </div>
           ))}
         </div>
+        <p className={`total ${invite && target !== null && sum !== target ? "off" : ""}`} aria-live="polite">
+          Total ${sum}{invite && target !== null && sum !== target ? (sum < target ? ` · $${target - sum} left to place` : ` · $${sum - target} too much`) : ""}
+        </p>
         {theirs && <p className="quiet">They staked {theirs.mints[0].map((m) => TOKENS[m].symbol).join(", ")}.</p>}
         <p className="quiet">Devnet test tokens with no real value. We top you up if you’re short.</p>
         {problem && <p className="problem" role="alert">{problem}</p>}
         {who ? (
           <>
-            <button className="button primary" disabled={!!busy} onClick={stake}>{busy || (invite ? "Stake and join" : "Stake and invite")}</button>
+            <button className="button primary" disabled={!!busy || !ready} onClick={stake}>{busy || (invite ? "Stake and join" : "Stake and invite")}</button>
             <p className="quiet">One approval covers the whole match, including payout. Unspent fees come back.</p>
           </>
         ) : wallets.length ? (
@@ -166,4 +195,10 @@ function Waiting({ engine, onReady, onBack, onDrop }: { engine: ChainEngine; onR
       </div>
     </main>
   );
+}
+
+/** A starting split for a given total: as even as possible, larger slots first. */
+function evenSplit(t: number): number[] {
+  const each = Math.floor(t / 4);
+  return [0, 1, 2, 3].map((i) => each + (i < t % 4 ? 1 : 0));
 }

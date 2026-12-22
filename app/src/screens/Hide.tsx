@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SLOT_VALUE, isLayout, type Dir, type Layout, type Slot } from "../engine/rules";
+import { isLayout, type Dir, type Layout, type Slot } from "../engine/rules";
 import type { MatchEngine } from "../engine/types";
 import { useScene } from "../scene/store";
 import { Arrow, Coin, DIR_NAME, TimeLeft } from "../ui/bits";
@@ -9,6 +9,7 @@ const ALL = [0, 1, 2, 3] as const;
 
 export function Hide({ engine, onLock }: { engine: MatchEngine; onLock: (l: Layout) => void }) {
   const v = useSyncExternalStore((f) => engine.subscribe(f), () => engine.view());
+  const mine = v.board.values[v.me];
   const [placed, setPlaced] = useState<(Slot | null)[]>([null, null, null, null]);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [ghost, setGhost] = useState<{ slot: Slot; x: number; y: number } | null>(null);
@@ -66,23 +67,23 @@ export function Hide({ engine, onLock }: { engine: MatchEngine; onLock: (l: Layo
           const s = placed[d];
           return (
             <button key={d} data-gate={d} className={`slot slot-${d} ${picked !== null ? "target" : ""} ${s !== null && picked === s ? "picked" : ""}`}
-              aria-label={`${DIR_NAME[d]}: ${s === null ? "empty" : `$${SLOT_VALUE[s]} token`}`} {...(s !== null ? grip(s) : {})}
+              aria-label={`${DIR_NAME[d]}: ${s === null ? "empty" : `$${mine[s]} token`}`} {...(s !== null ? grip(s) : {})}
               onClick={click(() => (picked !== null ? put(picked, d) : s !== null ? choose(s) : undefined))}>
-              {s === null ? <Arrow dir={d} /> : <Coin slot={s} />}
+              {s === null ? <Arrow dir={d} /> : <Coin slot={s} value={mine[s]} />}
             </button>
           );
         })}
       </div>
       <div className="tray">
         {ALL.map((s) => placed.includes(s) ? <span key={s} className="gap" /> : (
-          <button key={s} className={`grip ${picked === s ? "picked" : ""}`} {...grip(s)} onClick={click(() => choose(s))}><Coin slot={s} /></button>
+          <button key={s} className={`grip ${picked === s ? "picked" : ""}`} {...grip(s)} onClick={click(() => choose(s))}><Coin slot={s} value={mine[s]} /></button>
         ))}
       </div>
       <footer>
         <button className="button" onClick={shuffle}>Shuffle</button>
         <button className="button primary" disabled={!isLayout(placed)} onClick={() => isLayout(placed) && onLock(placed)}>Lock them in</button>
       </footer>
-      {ghost && <div className="ghost" style={{ left: ghost.x, top: ghost.y }}><Coin slot={ghost.slot} /></div>}
+      {ghost && <div className="ghost" style={{ left: ghost.x, top: ghost.y }}><Coin slot={ghost.slot} value={mine[ghost.slot]} /></div>}
     </main>
   );
 }

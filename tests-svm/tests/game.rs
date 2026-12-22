@@ -115,6 +115,9 @@ impl Game {
 
     /// Session and stake in one transaction, i.e. one wallet approval.
     fn stake(&mut self, i: usize, mints: [u8; 4], session_seconds: i64) -> Res {
+        self.stake_values(i, mints, [5, 3, 2, 1], session_seconds)
+    }
+    fn stake_values(&mut self, i: usize, mints: [u8; 4], values: [u8; 4], session_seconds: i64) -> Res {
         let (w, s, token) = (self.wallet(i), self.session(i), self.players[i].token);
         let player = p(&w.pubkey());
         let now = self.svm.get_sysvar::<Clock>().unix_timestamp;
@@ -122,9 +125,9 @@ impl Game {
             session_keys::accounts::CreateSessionTokenV2 { session_token: token, session_signer: p(&s.pubkey()), fee_payer: player, authority: player, target_program: ID, system_program: system_program::ID });
         let (config, game, secret, token_program) = (self.config, self.game, self.secrets[i], Token::id());
         let mut st = if i == 0 {
-            ix(data::CreateMatch { id: GAME_ID, mints }, acc::CreateMatch { player, config, game, secret, session_token: token, token_program, system_program: system_program::ID })
+            ix(data::CreateMatch { id: GAME_ID, mints, values }, acc::CreateMatch { player, config, game, secret, session_token: token, token_program, system_program: system_program::ID })
         } else {
-            ix(data::JoinMatch { mints }, acc::JoinMatch { player, config, game, secret, session_token: token, token_program, system_program: system_program::ID })
+            ix(data::JoinMatch { mints, values }, acc::JoinMatch { player, config, game, secret, session_token: token, token_program, system_program: system_program::ID })
         };
         for m in (0..4).filter(|m| mints.contains(&(*m as u8))) {
             for o in [player, self.vault] { st.accounts.push(AccountMeta::new(a(get_associated_token_address(&o, &self.mints[m])), false)); }
@@ -420,4 +423,35 @@ fn expired_session_keys_stop_working() {
     accounts.session_token = None;
     let x = ix(data::Hide { layout: [0, 1, 2, 3] }, accounts);
     g.send(Ephemeral, &[&w], vec![x]).unwrap();
+}
+
+#[test]
+fn players_choose_their_values() {
+    let mut g = Game::new();
+    fails(g.stake_values(0, [0; 4], [0, 1, 1, 1], 3600), "BadStake");
+    fails(g.stake_values(0, [0; 4], [38, 1, 1, 1], 3600), "BadStake");
+    g.stake_values(0, [0; 4], [20, 10, 5, 5], 3600).unwrap();
+    fails(g.stake_values(1, [0, 1, 2, 3], [10, 10, 10, 9], 3600), "BadStake"); // $39, not the same total
+    fails(g.stake_values(1, [0, 1, 2, 3], [0, 10, 10, 20], 3600), "BadStake"); // an empty direction
+    g.stake_values(1, [0, 1, 2, 3], [1, 1, 1, 37], 3600).unwrap();
+    assert_eq!(g.state().values, [[20, 10, 5, 5], [1, 1, 1, 37]]);
+    g.draw().unwrap();
+    g.delegate().unwrap();
+    g.lock_down(0).unwrap();
+    g.lock_down(1).unwrap();
+    g.hide(0, [0, 1, 2, 3]).unwrap();
+    g.hide(1, [3, 2, 1, 0]).unwrap();
+    g.call(data::Begin {}).unwrap();
+    let first = g.state().pointer as usize;
+    g.turn(0, 0);
+    g.turn(1, 1);
+    let m = g.state();
+    assert_eq!((m.stage, m.winner as usize), (Stage::Finished, first));
+    g.finish().unwrap();
+    g.settle_all();
+    // P0 takes P1's up and right: $37 + $1. P1 takes P0's up and right: $20 + $10.
+    let won: u64 = g.dollars(first).iter().sum::<u64>() - 200;
+    assert_eq!(won, [38, 30][first]);
+    let (mine, theirs) = (g.dollars(0), g.dollars(1));
+    for m in 0..4 { assert_eq!(mine[m] + theirs[m], 100, "tokens created or lost"); }
 }

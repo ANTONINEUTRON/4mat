@@ -27,10 +27,11 @@ const [p0] = players, game = p0.game;
 const before = await Promise.all(wallets.map((w) => c.tokenBalances(w.publicKey, config)));
 log("match", game.toBase58());
 
-// ---- stake: one wallet signature each ----
+// ---- stake: one wallet signature each. Same $20 total, split differently ----
+const VALUES = [[12, 4, 2, 2], [1, 3, 5, 11]];
 for (const i of [0, 1]) {
-  const ixs = await c.stakeInstructions({ wallet: wallets[i].publicKey, session: sessions[i].publicKey, id, join: i === 1, mints: i ? [3, 2, 1, 0] : [0, 1, 2, 3], config, balances: before[i], now: Math.floor(Date.now() / 1000) });
-  const size = (await c.stakeInstructions({ wallet: wallets[i].publicKey, session: sessions[i].publicKey, id, join: i === 1, mints: [0, 1, 2, 3], config, balances: [0n, 0n, 0n, 0n], now: 0 }));
+  const ixs = await c.stakeInstructions({ wallet: wallets[i].publicKey, session: sessions[i].publicKey, id, join: i === 1, mints: i ? [3, 2, 1, 0] : [0, 1, 2, 3], values: VALUES[i], config, balances: before[i], now: Math.floor(Date.now() / 1000) });
+  const size = (await c.stakeInstructions({ wallet: wallets[i].publicKey, session: sessions[i].publicKey, id, join: i === 1, mints: [0, 1, 2, 3], values: VALUES[i], config, balances: [0n, 0n, 0n, 0n], now: 0 }));
   const t = new Transaction().add(...size); t.feePayer = wallets[i].publicKey; t.recentBlockhash = PublicKey.default.toBase58();
   let bytes = 0; try { bytes = t.serializeMessage().length + 1 + 128; } catch (e) { console.log(String(e)); }
   check(bytes > 0 && bytes <= 1232, `largest stake transaction fits (${bytes} of 1232 bytes)`);
@@ -150,10 +151,10 @@ const paid = await me.settle(home, config);
 log("settled", c.explorer(paid!));
 const after = await Promise.all(wallets.map((w) => c.tokenBalances(w.publicKey, config)));
 const value = (b: bigint[]) => b.reduce((s, x, i) => s + Number(x) / Number(config.perDollar[i].toString()), 0);
-const gain = value(after[home.winner]) - value(staked[home.winner]) - 11;
-const won = [5, 3, 2, 1].filter((_, s) => home.winnings & (1 << s)).reduce((a, b) => a + b, 0);
+const gain = value(after[home.winner]) - value(staked[home.winner]) - 20;
+const won = VALUES[1 - home.winner].filter((_, s) => home.winnings & (1 << s)).reduce((a, b) => a + b, 0);
 check(Math.abs(gain - won) < 1e-6, `winner gained $${gain} (expected $${won})`);
-check(Math.abs(value(after[0]) + value(after[1]) - value(staked[0]) - value(staked[1]) - 22) < 1e-6, "nothing created or lost");
+check(Math.abs(value(after[0]) + value(after[1]) - value(staked[0]) - value(staked[1]) - 40) < 1e-6, "nothing created or lost");
 
 // Anything about a layout in the public history?
 for (const s of p0.secrets) {

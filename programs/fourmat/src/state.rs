@@ -65,11 +65,13 @@ pub struct Match {
     pub winnings: u8,
     /// One bit per staked slot: player * 4 + slot.
     pub paid: u8,
+    /// values[player][slot] = dollars staked in that slot. Kept last so earlier fields keep their offsets.
+    pub values: [[u8; 4]; 2],
 }
 
 impl Match {
     pub fn board(&self) -> Board {
-        Board { turn: self.turn, pointer: self.pointer, closed: self.closed, taken: self.taken }
+        Board { turn: self.turn, pointer: self.pointer, closed: self.closed, taken: self.taken, values: self.values }
     }
     pub fn set_board(&mut self, b: Board) {
         self.turn = b.turn;
@@ -84,7 +86,7 @@ impl Match {
         self.winnings = if winner == NONE { 0 } else { winnings };
     }
     pub fn forfeit(&mut self, quitter: u8) {
-        self.end(rules::other(quitter), rules::forfeit_slots(self.taken, quitter));
+        self.end(rules::other(quitter), rules::forfeit_slots(self.taken, quitter, &self.values[quitter as usize]));
     }
     /// Who receives the token `owner` staked in `slot`.
     pub fn receives(&self, owner: u8, slot: u8) -> u8 {

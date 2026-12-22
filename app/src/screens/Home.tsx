@@ -31,7 +31,7 @@ export function Home({ onSolo, onPvp, invited, unfinished }: Props) {
         </button>
         <button className={`choice ${online ? "primary" : ""}`} onClick={onPvp}>
           <strong>{unfinished ? "Back to your match" : invited ? "Accept the challenge" : "PvP"}</strong>
-          <span>{unfinished ? "Your tokens are still in play." : invited ? "Someone staked $11 in test tokens against you." : "Stake test tokens against another player."}</span>
+          <span>{unfinished ? "Your tokens are still in play." : invited ? "Someone staked test tokens against you." : "Stake test tokens against another player."}</span>
         </button>
       </nav>
     </main>
